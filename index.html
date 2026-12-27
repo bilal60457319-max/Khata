@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Udhaar Khata</title>
+<meta name="claude:search" content="Dukaan ka udhaar khata. Add customers, record credit and repayments, and see who owes how much. A simple ledger app in Roman Urdu, similar to a digital khata book.">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14261f;--mute:#5c6e66;--line:#d5dfda;--green:#0f6b4b;--red:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a16;--card:#182620;--ink:#e8f1ed;--mute:#9db0a7;--line:#2c3f37;--green:#4cc79a;--red:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a16;--card:#182620;--ink:#e8f1ed;--mute:#9db0a7;--line:#2c3f37;--green:#4cc79a;--red:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+h1{font-size:1.3rem;margin:0}
+.total{font-size:2.2rem;font-weight:700;color:var(--red);border-bottom:3px double var(--line);padding:4px 0 12px;margin-bottom:16px}
+input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+button{cursor:pointer;font-weight:600}
+.row{display:flex;gap:8px;margin-bottom:8px}.row>*{flex:1}
+.person{background:var(--card);border-bottom:1px solid var(--line);padding:12px}
+.head{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.red{color:var(--red)}.green{color:var(--green)}
+.person .row{margin:10px 0 0}
+small,p{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Udhaar Khata</h1>
+<small>Kul udhaar jo lena hai</small>
+<div class="total" id="total"></div>
+<div class="row"><input id="name" placeholder="Gaahak ka naam" aria-label="Gaahak ka naam"><button id="add" style="flex:0 0 auto">Gaahak jorein</button></div>
+<input id="find" placeholder="Naam talash karein" aria-label="Talash" style="width:100%;margin-bottom:12px">
+<div id="list"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='khata';
+let data=[];
+try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alertLine()}};
+const alertLine=()=>{$('list').prepend(el('p','Is browser mein data save nahi ho raha.'))};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const bal=p=>p.e.reduce((s,x)=>s+x.a,0);
+const rs=n=>'Rs '+n.toLocaleString('en-PK');
+let open=null;
+function draw(){
+  $('total').textContent=rs(data.reduce((s,p)=>s+Math.max(bal(p),0),0));
+  const q=$('find').value.toLowerCase(), list=$('list');
+  list.textContent='';
+  if(!data.length) list.append(el('p','Pehla gaahak upar se jorein.'));
+  data.forEach((p,i)=>{
+    if(!p.n.toLowerCase().includes(q))return;
+    const box=el('div',null,'person'), head=el('div',null,'head'), b=bal(p);
+    head.append(el('span',p.n),el('span',b<0?'Advance '+rs(-b):rs(b),b>0?'red':'green'));
+    head.tabIndex=0;head.style.cursor='pointer';
+    head.onclick=()=>{open=open===i?null:i;draw()};
+    head.onkeydown=ev=>{if(ev.key==='Enter')head.onclick()};
+    box.append(head);
+    if(open===i){
+      const amt=el('input');amt.type='number';amt.min='1';amt.placeholder='Raqam';
+      const note=el('input');note.placeholder='Tafseel (cheeni, aata)';
+      const r1=el('div',null,'row'),r2=el('div',null,'row');r1.append(amt,note);
+      [['Udhaar diya',1,'red'],['Paise mile',-1,'green']].forEach(([t,s,c])=>{
+        const btn=el('button',t,c);
+        btn.onclick=()=>{const v=Math.round(+amt.value);if(!(v>0)){amt.focus();return}
+          p.e.push({a:s*v,t:note.value.trim(),d:new Date().toLocaleDateString('en-GB')});save();draw()};
+        r2.append(btn);
+      });
+      box.append(r1,r2);
+      p.e.slice().reverse().forEach(x=>box.append(el('p',`${x.d}  ${x.a>0?'Udhaar':'Wapsi'} ${rs(Math.abs(x.a))}  ${x.t}`)));
+      if(p.e.length){const u=el('button','Aakhri entry mitayein');u.onclick=()=>{p.e.pop();save();draw()};box.append(u)}
+    }
+    list.append(box);
+  });
+}
+$('add').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return}
+  data.unshift({n,e:[]});$('name').value='';$('find').value='';open=0;save();draw()};
+$('find').oninput=()=>{open=null;draw()};
+draw();
+</script>
+</body>
+</html>
